@@ -145,6 +145,19 @@ export const DIALOG_TAGS = new Set(["HA-MORE-INFO-DIALOG", "HA-DIALOG", "DIALOG"
 // otherwise on its own line under the subtitle (clamped to one line), the title whole on its row (cut only when it
 // does not fit alone). When the label is still cut there, or the text block leaves the banner or runs over its ground
 // strip, the pill keeps its dot alone, on the title row (its label stays in title and aria-label).
+// A text's whole width (px, fractional), cut or not: its text measured by a range, which neither the ellipsis nor the
+// box clips — scrollWidth and clientWidth are whole pixels, so a text cut by less than one went unseen.
+export const textWidth = (el) => {
+  let w = 0;
+  try {
+    const range = el.ownerDocument.createRange();
+    range.selectNodeContents(el);
+    w = range.getBoundingClientRect().width;
+  } catch {
+    // No range (an old engine): the box's measures below.
+  }
+  return Math.max(w, el.scrollWidth > el.clientWidth ? el.scrollWidth : el.getBoundingClientRect().width);
+};
 export const placePill = (head, ground) => {
   head.removeAttribute("data-wrap");
   head.removeAttribute("data-dot");
@@ -156,13 +169,13 @@ export const placePill = (head, ground) => {
   const row = pill.parentElement;
   const name = row.querySelector(".name");
   const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-  const title = name && getComputedStyle(name).display !== "none" ? (name.scrollWidth > name.clientWidth ? name.scrollWidth : name.getBoundingClientRect().width) + gap : 0;
-  if (title + pill.getBoundingClientRect().width <= row.getBoundingClientRect().width + 0.5) return;
+  const title = name && getComputedStyle(name).display !== "none" ? textWidth(name) + gap : 0;
+  if (title + pill.getBoundingClientRect().width <= row.getBoundingClientRect().width + 0.05) return;
   head.setAttribute("data-wrap", "");
   const box = row.parentElement.getBoundingClientRect();
   const frame = head.getBoundingClientRect();
   const floor = ground ? ground.getBoundingClientRect().top : Infinity;
-  if ((text.scrollWidth > text.clientWidth + 0.5) || (ground && (box.bottom > floor + 0.5 || box.top < frame.top - 0.5))) {
+  if (textWidth(text) > text.getBoundingClientRect().width + 0.05 || (ground && (box.bottom > floor + 0.5 || box.top < frame.top - 0.5))) {
     head.removeAttribute("data-wrap");
     head.setAttribute("data-dot", "");
   }
