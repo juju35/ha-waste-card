@@ -379,3 +379,35 @@ test("animations honour prefers-reduced-motion", () => {
   assert.match(html(), /@media \(prefers-reduced-motion: reduce\) \{ \.scene \* \{ animation: none !important; \} \}/);
   for (const k of ["wc-roll", "wc-spin", "wc-twinkle", "wc-lid", "wc-ring"]) assert.match(html(), new RegExp(`@keyframes ${k} `));
 });
+
+test("out_entity: the bins already out, for the card, a type, or marked by hand", () => {
+  const on = (id, state = "on") => ({ [id]: { entity_id: id, state, attributes: {} } });
+  const at = (config, extra, more = {}) => newCard(config, { hass: makeHass({ ...states, ...extra }, more) });
+  // On: "Bins out" in green, a check on each bin, none rolling. Off, unavailable or missing: as before.
+  const all = at({ out_entity: "binary_sensor.out" }, on("binary_sensor.out")).html();
+  assert.match(all, /<div class="banner ok">/);
+  assert.match(all, /title="Bins out"/);
+  assert.doesNotMatch(all, /Put out tonight|class="roll"/);
+  assert.equal((all.match(/class="bin b\d out"/g) || []).length, 4);
+  const before = newCard().html();
+  for (const extra of [on("binary_sensor.out", "off"), on("binary_sensor.out", "unavailable"), {}]) assert.equal(at({ out_entity: "binary_sensor.out" }, extra).html(), before);
+  assert.match(at({ out_entity: "binary_sensor.out", illustration: false }, on("binary_sensor.out")).html(), /class="alert-line ok">.*Bins out/);
+  // A type's own wins: the glass is out, the recycling still to put out and rolling.
+  const types = [{ match: "Glass", out_entity: "binary_sensor.glass" }];
+  const some = at({ out_entity: "binary_sensor.out", types }, { ...on("binary_sensor.out", "off"), ...on("binary_sensor.glass") }).html();
+  assert.match(some, /Put out tonight/);
+  assert.equal((some.match(/class="bin b\d out"/g) || []).length, 2);
+  assert.equal((some.match(/class="roll"/g) || []).length, 2);
+  // Before the evening highlight, a sensor left on says nothing.
+  const early = newCard({ out_entity: "binary_sensor.out", tonight_from: 17 }, { wc: load("2026-11-13T09:00:00Z"), hass: makeHass({ ...states, ...on("binary_sensor.out") }) });
+  assert.doesNotMatch(early.html(), /Bins out/);
+  // An input_boolean: a tap on a bin marks it, and the card follows its state.
+  const calls = [];
+  const callService = (...a) => calls.push(a);
+  const { card, html } = at({ out_entity: "input_boolean.out" }, on("input_boolean.out", "off"), { callService });
+  assert.match(html(), /class="type toggle" role="button" tabindex="0" aria-pressed="false"[^>]*data-out="input_boolean\.out"/);
+  click(card, { action: "toggle_out", out: "input_boolean.out" });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [["input_boolean", "toggle", { entity_id: "input_boolean.out" }]]);
+  card.hass = makeHass({ ...states, ...on("input_boolean.out") }, { callService });
+  assert.match(html(), /aria-pressed="true"[\s\S]*Bins out|Bins out[\s\S]*aria-pressed="true"/);
+});

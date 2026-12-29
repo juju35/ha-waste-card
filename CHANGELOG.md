@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 - 2026-12-30
+
+### Features
+- **Bin already out**: `out_entity`, a `binary_sensor` or an `input_boolean` for the card, a type or a source, turns *Put out tonight* into **Bin out**, in green, with a check on the bin (#44). The bins still to put out keep rolling. With an `input_boolean`, a tap on a bin's name marks it. Nothing changes without the option.
+
 ## 1.2.10 - 2026-12-27
 
 ### Fixes

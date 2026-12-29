@@ -15,6 +15,7 @@ export const SCENE_STYLE = `
   .scene .moon, .scene .star { opacity: 0; }
   .scene.tonight .roll { animation: wc-roll 3s ease-in-out infinite; }
   .scene.tonight .wheel { animation: wc-spin 3s ease-in-out infinite; }
+  .scene.tonight .out .wheel { animation: none; }
   .scene.tonight .moon { opacity: 1; }
   .scene.tonight .star { transform-origin: center; animation: wc-twinkle 1.5s ease-in-out infinite; }
   .scene.tonight .star.s2 { animation-delay: -.75s; }
@@ -72,7 +73,9 @@ export const binSvg = (type, x, y, i, shape) => {
   const c = type.color;
   const dark = `color-mix(in srgb, ${c} 68%, #000)`;
   const glyph = ICONS[iconName(type.icon)] || ICONS[categoryByKey(type.category)?.icon] || ICONS["trash-can"];
-  return `<g class="bin b${i}" transform="translate(${x} ${y})">${(BIN_SHAPES[shape] || BIN_SHAPES.wheelie)(c, dark, glyph)}</g>`;
+  // Already out (type.out): it stands on the kerb, a green check on its lid.
+  const check = type.out ? `<g class="done"><circle cx="37" cy="9" r="8.5" fill="#2e7d32" stroke="#fff" stroke-width="1.5"/><path d="M33 9.3l2.9 2.9 5.3-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>` : "";
+  return `<g class="bin b${i}${type.out ? " out" : ""}" transform="translate(${x} ${y})">${(BIN_SHAPES[shape] || BIN_SHAPES.wheelie)(c, dark, glyph)}${check}</g>`;
 };
 
 // The bins of the next collection (three at most), side by side; `shape` (bin_shape) sets their silhouette, the
@@ -85,9 +88,16 @@ export const binsSvg = (types, shape, banner) => {
   const gap = n === 1 ? 0 : n === 2 ? 46 : 36;
   const start = (w - 44 - gap * (n - 1)) / 2;
   const scale = n === 3 ? 0.86 : 1;
-  const bins = list.map((ty, i) => binSvg(ty, start + gap * i, 38, i, shape)).join("");
+  // The bins roll together; once one of them is out, only the others do.
+  const some = list.some((ty) => ty.out);
+  const bins = list
+    .map((ty, i) => {
+      const bin = binSvg(ty, start + gap * i, 38, i, shape);
+      return some && !ty.out ? `<g class="roll">${bin}</g>` : bin;
+    })
+    .join("");
   const rx = 26 + 16 * (n - 1);
-  const roll = `<g class="roll"><g transform="translate(${(60 * (1 - scale)).toFixed(1)} ${(104 * (1 - scale)).toFixed(1)}) scale(${scale})">${bins}</g></g>`;
+  const roll = `<g${some ? "" : ' class="roll"'}><g transform="translate(${(60 * (1 - scale)).toFixed(1)} ${(104 * (1 - scale)).toFixed(1)}) scale(${scale})">${bins}</g></g>`;
   if (banner) return `<ellipse class="glow" cx="60" cy="104" rx="${rx + 10}" ry="7"/><ellipse cx="60" cy="104" rx="${rx}" ry="4" fill="#000" opacity=".18"/>${roll}`;
   return `<ellipse cx="60" cy="104" rx="${rx}" ry="4" fill="#000" opacity=".12"/>
     <circle class="ring" cx="60" cy="70" r="50" fill="none" stroke="var(--wc-active)" stroke-width="2"/>
