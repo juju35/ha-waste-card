@@ -182,3 +182,35 @@ test("a drawing in place keeps the nodes and the focus, and binds each listener 
   assert.deepEqual(out, { taps: 1, focused: true, kept: true, own: true, text: "0,1,4," });
   await page.close();
 });
+
+test("marking a bin out keeps the height of the card, so the page stays where it is", { skip: !browser && "no Chromium" }, async () => {
+  for (const tag of ["waste-card", "waste-mini-card"])
+    for (const width of [240, 270, 330, 380, 410]) {
+      const page = await browser.newPage({ viewport: { width, height: 400 } });
+      await page.clock.setFixedTime(new Date(mock.NOW));
+      await page.setContent('<!doctype html><body style="margin:0"><div style="height:900px"></div></body>');
+      for (const content of [HA_CARD, source]) await page.addScriptTag({ content });
+      const heights = await page.evaluate(
+        async ({ tag, states, entities }) => {
+          const out = [];
+          for (const illustration of [true, false]) {
+            const el = document.createElement(tag);
+            el.setConfig({ type: `custom:${tag}`, entities: ["sensor.waste_collection"], illustration, out_entity: "input_boolean.out" });
+            document.body.appendChild(el);
+            const seen = [];
+            for (const state of ["off", "on", "off"]) {
+              el.hass = { states: { ...states, "input_boolean.out": { state, attributes: {} } }, entities, language: "en", locale: { language: "en" }, themes: {}, callApi: async () => [] };
+              for (let n = 0; n < 4; n++) await new Promise(requestAnimationFrame);
+              seen.push(el.offsetHeight);
+            }
+            out.push(seen);
+            el.remove();
+          }
+          return out;
+        },
+        { tag, states: mock.states, entities: mock.entities },
+      );
+      for (const seen of heights) assert.equal(new Set(seen).size, 1, `${tag} at ${width} px: ${seen}`);
+      await page.close();
+    }
+});
