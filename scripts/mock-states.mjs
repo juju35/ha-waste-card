@@ -55,6 +55,9 @@ export const calendarEvents = {
   ].map(([date, summary]) => ({ summary, start: { date }, end: { date } })),
 };
 
+// The bins due tomorrow already stand on the kerb.
+export const out = { "binary_sensor.bin_out": { entity_id: "binary_sensor.bin_out", state: "on", attributes: { friendly_name: "Bin out" } } };
+
 // The general waste is collected this very day (the bins' lids lift, rings pulse).
 export const today = {
   "sensor.waste_collection": { ...wcs({ "2026-11-13": "General waste", ...upcoming }), state: "General waste in 0 days" },

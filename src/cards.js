@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 import { OTHER, cap, esc, intlLocale, t } from "./core.js";
 import { addDays, countdown, dayClass, dayKey, daysBetween, fmtDay, keyDate, zoneOf, zoned } from "./days.js";
-import { autoEntities, calendarCollections, calendarStateCollections, entityConfs, isWcs, sensorCollections, stubFallback, svgIcon, typeOf } from "./sources.js";
+import { autoEntities, calendarCollections, calendarStateCollections, entityConfs, isWcs, outEntities, sensorCollections, stubFallback, svgIcon, typeOf } from "./sources.js";
 import { BANNER_STYLE, hedgeSvg, sceneSvg } from "./picture.js";
 import { BASE_STYLE, CAL_REFRESH_MS, DEFAULT_DAYS, DEFAULT_ITEMS, FULL_STYLE, MINI_STYLE, isNight, isOutside, placePill, sameDeps, watchOutside } from "./styles.js";
 import { rcMorph } from "./in-place-redraw.js";
@@ -76,6 +76,7 @@ export class WasteBase extends HTMLElement {
       Math.floor(Date.now() / CAL_REFRESH_MS),
       h.themes?.darkMode,
       ...ids.map((id) => h.states[id]),
+      ...outEntities(this._config).map((id) => h.states[id]),
     ];
   }
 
@@ -294,9 +295,22 @@ export class WasteBase extends HTMLElement {
     return Object.values(this._cal).some((c) => c.loading && !c.events);
   }
 
-  // The collections of the next collection day.
+  // The collections of the next collection day. From the evening highlight on, the types whose `out_entity` is on
+  // are marked out.
   _next(list) {
-    return list.length ? list.filter((c) => c.day === list[0].day) : [];
+    const next = list.length ? list.filter((c) => c.day === list[0].day) : [];
+    if (!this._due(next)) return next;
+    return next.map((c) => (this._hass.states[c.type.outEntity]?.state === "on" ? { ...c, type: { ...c.type, out: true } } : c));
+  }
+
+  // "Bin out" once every bin of the next collection is, else "".
+  _outText(next) {
+    return next.length && next.every((c) => c.type.out) ? this._t(next.length > 1 ? "bins_out" : "bin_out") : "";
+  }
+
+  // The colour of the next collection: its day's, green once the bins are out.
+  _class(next) {
+    return this._outText(next) ? "ok" : dayClass(next[0]?.days ?? null);
   }
 
   // tonight: due tomorrow and the evening highlight has started; today: due today.
@@ -316,6 +330,8 @@ export class WasteBase extends HTMLElement {
     ev.stopPropagation();
     const { action, entity } = el.dataset;
     if (action === "zoom") return this._toggleZoom(ev);
+    if (action === "toggle_out")
+      return void Promise.resolve(this._hass.callService("input_boolean", "toggle", { entity_id: el.dataset.out })).catch(() => {});
     if (action === "toggle_section") {
       const key = el.dataset.section;
       this._toggled = new Map(this._toggled).set(key, !this._isCollapsed(key));
@@ -343,12 +359,12 @@ export class WasteBase extends HTMLElement {
   _banner(next) {
     const c = this._config;
     const days = next[0]?.days ?? null;
-    const cls = dayClass(days);
+    const cls = this._class(next);
     const due = this._due(next);
     const loc = this._locale();
     // The status pill right after the title (on its own line under the subtitle when it does not fit there): the
     // countdown ("Tomorrow", "Put out tonight"), in the colour of the header icon.
-    const text = !next.length ? this._t(this._loading() ? "loading" : "no_collection") : due === "tonight" ? this._t("put_out_tonight") : countdown(days, loc);
+    const text = !next.length ? this._t(this._loading() ? "loading" : "no_collection") : this._outText(next) || (due === "tonight" ? this._t("put_out_tonight") : countdown(days, loc));
     const chip = `<span class="chip${next.length ? ` clickable" role="button" tabindex="0" data-entity="${esc(next[0].entity)}"` : '"'} title="${esc(text)}" aria-label="${esc(
       text,
     )}"><span class="dot"></span><span class="chip-text">${esc(text)}</span></span>`;
@@ -376,7 +392,7 @@ export class WasteBase extends HTMLElement {
   _header(next, sub) {
     const c = this._config;
     const days = next[0]?.days ?? null;
-    const cls = dayClass(days);
+    const cls = this._class(next);
     const text = days === null ? this._t("no_collection") : countdown(days, this._locale());
     const chip = next.length
       ? `<span class="chip clickable ${cls}" role="button" tabindex="0" data-entity="${esc(next[0].entity)}" title="${esc(text)}" aria-label="${esc(text)}"><span class="dot"></span><span class="chip-text">${esc(text)}</span></span>`
@@ -397,8 +413,16 @@ export class WasteBase extends HTMLElement {
     return `<style>${BASE_STYLE}</style><ha-card><div class="warning">${esc(this._t(key))}</div></ha-card>`;
   }
 
-  _typeChip(type) {
-    return `<span class="type" style="--tc:${type.color}">${svgIcon(type.icon)}<span>${esc(type.name)}</span></span>`;
+  _byHand(type) {
+    return String(type.outEntity || "").startsWith("input_boolean.");
+  }
+
+  _typeChip(type, byHand = false) {
+    const press =
+      byHand && this._byHand(type)
+        ? ` toggle" role="button" tabindex="0" aria-pressed="${!!type.out}" title="${esc(this._t("bin_out"))}" data-action="toggle_out" data-out="${esc(type.outEntity)}`
+        : "";
+    return `<span class="type${press}" style="--tc:${type.color}">${svgIcon(type.icon)}<span>${esc(type.name)}</span>${type.out ? svgIcon("check-circle", "done") : ""}</span>`;
   }
 
   // Picture, countdown, highlight and the types of the next collection.
@@ -408,17 +432,21 @@ export class WasteBase extends HTMLElement {
       return `<div class="hero"><div class="picture">${sceneSvg([{ ...OTHER, name: "" }], "", this._config.bin_shape)}</div><div class="info"><div class="empty">${esc(this._t(this._loading() ? "loading" : "no_collection"))}</div></div></div>`;
     }
     const due = this._due(next);
-    const cls = dayClass(next[0].days);
+    const cls = this._class(next);
+    const out = this._outText(next);
     // The countdown ("Tomorrow", "Put out tonight", "Today") is the header's status pill: the hero does not repeat
     // it. Its big line is the bins to put out, then the date. The classic header's chip only counts the days, so
     // there the evening / collection-day highlight stays as a line.
     // On a card so narrow that the pill keeps only its dot (≤ 230 px), its text comes back here (.pill-echo).
-    const icon = due === "today" ? "truck" : due === "tonight" ? "weather-night" : "calendar-clock";
+    const icon = out ? "check-circle" : due === "today" ? "truck" : due === "tonight" ? "weather-night" : "calendar-clock";
     const alert = !this._illustrated()
       ? due
-        ? `<div class="alert-line ${cls}">${svgIcon(icon)}<span>${esc(this._t(due === "today" ? "collection_today" : "put_out_tonight"))}</span></div>`
+        ? `<div class="alert-line ${cls}">${svgIcon(icon)}<span>${esc(out || this._t(due === "today" ? "collection_today" : "put_out_tonight"))}</span></div>`
         : ""
-      : `<div class="alert-line pill-echo ${cls}">${svgIcon(icon)}<span>${esc(due === "tonight" ? this._t("put_out_tonight") : countdown(next[0].days, loc))}</span></div>`;
+      : `<div class="alert-line pill-echo ${cls}">${svgIcon(icon)}<span>${esc(out || (due === "tonight" ? this._t("put_out_tonight") : countdown(next[0].days, loc)))}</span></div>`;
+    // Bins marked out by hand (an input_boolean): each chip is a button of its own, not one line opening the source.
+    const byHand = due && next.some((c) => this._byHand(c.type));
+    const open = byHand ? "" : ` clickable" role="button" tabindex="0" data-entity="${esc(next[0].entity)}`;
     return `<div class="hero">
         <div class="picture clickable" role="button" tabindex="0" aria-label="${esc(next.map((c) => c.type.name).join(", "))}" data-entity="${esc(next[0].entity)}">${sceneSvg(
           next.map((c) => c.type),
@@ -426,7 +454,7 @@ export class WasteBase extends HTMLElement {
           this._config.bin_shape,
         )}</div>
         <div class="info">
-          <div class="types big clickable" role="button" tabindex="0" data-entity="${esc(next[0].entity)}">${next.map((c) => this._typeChip(c.type)).join("")}</div>
+          <div class="types big${open}">${next.map((c) => this._typeChip(c.type, byHand)).join("")}</div>
           ${alert}
           <div class="line">${svgIcon("calendar")}<span>${esc(cap(fmtDay(next[0].day, loc, true)))}</span></div>
         </div>

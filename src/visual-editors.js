@@ -83,6 +83,7 @@ export class WasteEditorBase extends HTMLElement {
         selector: { select: { mode: "dropdown", options: ["wheelie", "flat", "can", "cart"].map((v) => ({ value: v, label: tr(`bin_shape_${v}`) })) } },
       },
       { name: "tonight_from", selector: { number: { min: 0, max: 23, mode: "box", unit_of_measurement: "h" } } },
+      { name: "out_entity", selector: { entity: { filter: [{ domain: "binary_sensor" }, { domain: "input_boolean" }] } } },
       {
         name: "illustration_theme",
         selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } },

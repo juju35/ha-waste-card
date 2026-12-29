@@ -140,7 +140,11 @@ export const svgIcon = (icon, cls = "") => {
   return `<ha-icon class="icon ${cls}" icon="${esc(String(icon).includes(":") ? icon : `mdi:${icon}`)}"></ha-icon>`;
 };
 
-// Type of a collection: { id, name, icon, color, category }. A `types` entry whose `match` (text or /regex/,
+// Every entity that says whether a bin is out: the types', the sources' and the card's `out_entity`.
+export const outEntities = (config) =>
+  [config, ...[config.types, config.entities].flatMap((l) => (Array.isArray(l) ? l : []))].map((o) => o?.out_entity).filter((id) => typeof id === "string" && id);
+
+// Type of a collection: { id, name, icon, color, category, outEntity }. A `types` entry whose `match` (text or /regex/,
 // case and accents ignored) fits the raw name wins, then the entity's own settings, then the category.
 export const matches = (raw, match) =>
   (Array.isArray(match) ? match : [match]).some((m) => {
@@ -169,5 +173,6 @@ export const typeOf = (raw, conf, config, tr) => {
     category: cat.key,
     icon: rule?.icon || conf.icon || cat.icon,
     color: safeColor(rule?.color) || safeColor(conf.color) || safeColor(config.colors?.[cat.key]) || cat.color,
+    outEntity: rule?.out_entity || conf.out_entity || config.out_entity || null,
   };
 };

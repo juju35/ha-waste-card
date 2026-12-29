@@ -65,6 +65,8 @@ export const BASE_STYLE = `
   .types.big { gap: 6px; }
   .types.big .type { font-size: 18px; line-height: 1.25; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 16px; }
   .types.big .type .icon { width: 22px; height: 22px; --mdc-icon-size: 22px; }
+  .type .icon.done { color: var(--wc-ok); }
+  .type.toggle { cursor: pointer; }
   .zoom { all: unset; flex: none; cursor: pointer; width: 24px; height: 24px; margin: -4px -4px -4px 0; border-radius: 50%;
           display: grid; place-items: center; color: var(--secondary-text-color); }
   .zoom .icon { width: 16px; height: 16px; }

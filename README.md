@@ -36,6 +36,7 @@ The cards read the sensors of [Waste Collection Schedule](https://github.com/mam
 - Color per waste category (`colors`) and own color per type (`types`): the bin colors of your own town
 - Countdown worded in your language (*Today*, *Tomorrow*, *In 3 days*, *Übermorgen*…), and the date of the collection
 - **Put out tonight**: the day before a collection the card highlights the bins to take out, from the hour you choose (`tonight_from`); **Collection today** on the day itself
+- **Bin already out**: a sensor or a toggle (`out_entity`), for the card or per type, turns *Put out tonight* into **Bin out**, with a green check on the bin
 - Next collection **per bin type**: one tile per type with its countdown and date, the ones due today or tomorrow outlined
 - **Upcoming collections**: the next collection days with their bins
 - Header icon and status chip colored by the next collection: blue today, orange tomorrow, green later
@@ -141,6 +142,8 @@ types:
   - match: Glass
     category: glass
     icon: mdi:bottle-wine
+    out_entity: input_boolean.bottle_bank_done   # its own, in place of the card's
+out_entity: binary_sensor.bin_out    # on once the bins are out: "Bin out" in place of "Put out tonight"
 bin_shape: cart                      # wheelie (default), flat, can or cart
 colors:                              # recolour whole categories (your town's bin colors)
   recycling: "#1565c0"
@@ -173,7 +176,7 @@ language: en
 
 | Option | Card | Default | Description |
 |---|---|---|---|
-| `entities` | both | Waste Collection Schedule entities | Sources of the collections: entity ids, or objects with `entity` and optional `name` (collection type of a date sensor or of every event of a calendar), `type` (waste category, see below), `icon` and `color` |
+| `entities` | both | Waste Collection Schedule entities | Sources of the collections: entity ids, or objects with `entity` and optional `name` (collection type of a date sensor or of every event of a calendar), `type` (waste category, see below), `icon`, `color` and `out_entity` |
 | `entity` | both | — | A single source entity, as a shorthand for `entities: [<entity>]`; ignored when `entities` is set. YAML only |
 | `title` | both | *Waste collection* (translated) | Card title |
 | `show_title` | both | `true` | Show the title in the header (e.g. `false` under a section heading of your own) |
@@ -181,8 +184,9 @@ language: en
 | `illustration` | both | `true` | Illustrated header: the bins of the next collection in front of a hedge, the title with the state of the collection as a status pill on the sky. `false` brings back the classic header (icon, title, subtitle and countdown chip). Also in the visual editor |
 | `illustration_theme` | both | `auto` | Day or night picture: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` force it. Also in the visual editor |
 | `tonight_from` | both | `0` | Hour (0–23) from which a collection due tomorrow is highlighted as **Put out tonight**; `0`: the whole day before |
+| `out_entity` | both | — | A `binary_sensor` or an `input_boolean` that is on once the bins are out: from `tonight_from` on and on the collection day, **Put out tonight** becomes **Bin out** and the bin stands on the kerb with a green check. For the whole card, or per type (in `types`) or source (in `entities`), whose own wins. With an `input_boolean`, a tap on a bin's name marks it. The card only reads the entity: turn it off once the bin is back, or it will still be out for the next collection. Also in the visual editor (for the whole card) |
 | `type_names` | both | `source` | Name of each collection type: `source` (as the source gives it, e.g. `Restmüll`) or `category` (the translated waste category, e.g. *Household waste*) |
-| `types` | both | — | Settings per collection type, as a list: `match` (text contained in the type, or `/regex/`; defaults to `name`), `name`, `category`, `icon` (`mdi:…`) and `color` (any CSS color). The first matching entry wins. YAML only (the visual editor keeps it) |
+| `types` | both | — | Settings per collection type, as a list: `match` (text contained in the type, or `/regex/`; defaults to `name`), `name`, `category`, `icon` (`mdi:…`), `color` (any CSS color) and `out_entity`. The first matching entry wins. YAML only (the visual editor keeps it) |
 | `bin_shape` | both | `wheelie` | Silhouette of the drawn bins: `wheelie` (rolled-out wheelie bin), `flat` (flat-lid, two wheels), `can` (cylindrical can) or `cart` (North-American roll-out cart). Also in the visual editor |
 | `colors` | both | — | Color per waste category, overriding the defaults (bin colors differ from one town to another): a map of category key (see below) to any CSS color, e.g. `colors: {recycling: "#1565c0", organic: "#4e7a27"}`. A `types` entry or an entity `color` still wins over it. Also in the visual editor |
 | `days` | both | `60` | Days of calendar events read ahead |
@@ -239,6 +243,12 @@ Own names, colors and icons per bin (`types`), the upcoming list folded (`collap
 | Light | Dark |
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-waste-card/main/screenshots/card-custom.png" alt="custom types" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-waste-card/main/screenshots/card-custom-dark.png" alt="custom types dark" width="400"> |
+
+The bins already out (`out_entity`):
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-waste-card/main/screenshots/card-out.png" alt="bins out" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-waste-card/main/screenshots/card-out-dark.png" alt="bins out dark" width="400"> |
 
 The four bin shapes (`bin_shape`: `wheelie`, `flat`, `can`, `cart`), each in the color of its waste category (`colors` recolours a whole category):
 
