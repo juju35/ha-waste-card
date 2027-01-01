@@ -52,6 +52,7 @@ export class WasteEditorBase extends HTMLElement {
       ["show_title", true],
       ["show_subtitle", true],
       ["illustration", true],
+      ["animations", true],
     ];
   }
 
