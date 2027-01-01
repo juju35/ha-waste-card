@@ -48,6 +48,7 @@ export default {
   zoom_helper: "Перемикає мінікартку на повну й назад",
   language: "Мова",
   lang_auto: "Автоматично",
+  animations: "Анімації",
   illustration: "Анімована ілюстрація",
   illustration_theme: "Тема ілюстрації",
   theme_auto: "Автоматично (за темою)",
